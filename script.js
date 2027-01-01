@@ -597,6 +597,9 @@ function updateStats() {
         if (deckProgressContainer.getAttribute('aria-valuenow') !== newAriaVal) {
             deckProgressContainer.setAttribute('aria-valuenow', newAriaVal);
         }
+        deckProgressFill.style.width = `${percentage}%`;
+        deckProgressContainer.setAttribute('aria-valuenow', percentage.toFixed(0));
+        deckProgressContainer.setAttribute('aria-valuetext', `${drawnCards.length} of ${totalCards}`);
     }
 
     // Update canvas aria-label to reflect current card count
@@ -654,6 +657,7 @@ function updateCardSelect() {
     // ⚡ Bolt: Use innerHTML to fully overwrite the container contents instead of insertAdjacentHTML('beforeend').
     // This fixes a severe O(N^2) memory leak where the remaining 52 options were appended endlessly on every UI update without clearing previous nodes.
     // Also use O(1) JS string caching to avoid O(N) DOM serialization overhead from reading .innerHTML
+    // Also avoid checking .innerHTML equality against a string, as it forces the browser to serialize the DOM subtree via C++, creating O(N) serialization overhead.
     if (cardSelect._lastHTML !== optionsHTML) {
         cardSelect.innerHTML = optionsHTML;
         cardSelect._lastHTML = optionsHTML;
@@ -975,6 +979,19 @@ function renderCustomDeckList() {
         customDeckList.innerHTML = html;
         customDeckList._lastHTML = html;
     }
+    // ⚡ Bolt: Use string concatenation instead of iterative createElement for faster rendering
+    let html = '';
+    customDeckCards.forEach((card, index) => {
+        html += `
+            <li class="custom-deck-item">
+                <span class="${card.color}" aria-hidden="true">${card.display}</span>
+                <span> ${getRankName(card.rank)} of ${card.suitName}</span>
+                <button class="remove-custom-card" aria-label="Remove ${getRankName(card.rank)} of ${card.suitName}" title="Remove ${getRankName(card.rank)} of ${card.suitName}" data-index="${index}">×</button>
+            </li>
+        `;
+    });
+
+    customDeckList.innerHTML = html;
 }
 
 // ⚡ Bolt: Event delegation for custom deck list to avoid inline onclick handlers in string templates
